@@ -5,6 +5,7 @@ using CalamityMod.NPCs.Providence;
 using CalamityMod.Physics;
 using CalRemix.Content.Items.Materials;
 using CalRemix.Content.Items.Potions.Recovery;
+using CalRemix.Content.Projectiles.Weapons;
 using CalRemix.Core.Biomes;
 using CalRemix.Core.Graphics;
 using CalRemix.Core.World;
@@ -22,6 +23,8 @@ using Terraria.Graphics.Shaders;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.Utilities;
+using static CalamityMod.Systems.Mechanic.ArenaWallSystem;
+using static System.Runtime.InteropServices.JavaScript.JSType;
 using static Terraria.ModLoader.ModContent;
 
 // So like, technically she's not in the Sealed Dimension, but Horizon is a mechanical extension of it so...
@@ -162,6 +165,7 @@ namespace CalRemix.Content.NPCs.Subworlds.Sealed
                 //ChangePhase();
             }
             NPC.TargetClosest(false);
+            bool specialAnim = false;
             switch (CurrentPhase)
             {
                 case PhaseType.SpawnAnimation:
@@ -244,22 +248,13 @@ namespace CalRemix.Content.NPCs.Subworlds.Sealed
                             {
                                 wing.PlayAnimationSingular(CreviWing.PositionType.Shrimp);
                                 NPC.localAI[3] = MathHelper.Lerp(0, 1, Utils.GetLerpValue(anticipation, dash, Timer, true));
-                            }
-                        }
-                        else
-                        {
-                            if (creviWings[0] != null)
-                            foreach (CreviWing wing in creviWings)
-                            {
-                                wing.oldPos = CreviWing.PositionRotations[CreviWing.PositionType.IdleBack].desiredPosition;
-                                wing.PlayAnimationSingular(CreviWing.PositionType.IdleFront);
-                            }
-                            NPC.localAI[3] = MathF.Sin(Main.GlobalTimeWrappedHourly) * 0.5f + 0.5f;
+                                }
+                            specialAnim = true;
                         }
 
                         if (Timer < anticipation)
                         {
-                            if (Timer == 0)
+                            if (Timer <= 1)
                             {
                                 NPC.Center = Target.Center + new Vector2(800 * Main.rand.NextBool().ToDirectionInt(), -400);
                                 NPC.direction = Math.Sign(NPC.DirectionTo(Target.Center).X);
@@ -310,7 +305,7 @@ namespace CalRemix.Content.NPCs.Subworlds.Sealed
 
                         if (Timer < reelBack)
                         {
-                            if (Timer == 0)
+                            if (Timer <= 1)
                             {
                                 OldPosition = NPC.Center;
                                 SavePosition = NPC.Center - NPC.SafeDirectionTo(Target.Center) * 400;
@@ -412,7 +407,81 @@ namespace CalRemix.Content.NPCs.Subworlds.Sealed
                     break;
                 case PhaseType.Proj_Crystals:
                     {
+                        float wait = 10;
+                        float reelBack = wait + 40;
+                        float fire = reelBack + 5;
+                        float waitAfter = fire + 20;
+                        float rounds = 5;
+                        float fullTime = waitAfter * rounds;
+                        float localTime = Timer % waitAfter;
+                        float end = fullTime + 120;
+                        float breakWingComp = 0.7f;
 
+                        if (Timer < end)
+                        {
+                            if (Timer < fullTime)
+                            {
+                                if (localTime <= wait)
+                                {
+                                    if (localTime == 0)
+                                    {
+                                        NPC.Center = Target.Center + new Vector2(-500 * Math.Sign(NPC.Center.X - Target.Center.X), -200);
+                                    }
+                                    NPC.velocity = Vector2.Zero;
+                                    OldPosition = NPC.Center;
+                                    SavePosition = NPC.Center - Vector2.UnitY * 90;
+                                    specialAnim = true;
+                                }
+                                else if (localTime <= reelBack)
+                                {
+                                    NPC.LerpMovement(OldPosition, SavePosition, wait, reelBack, localTime, EaseType.SineInOut);
+                                    for (int i = 0; i < creviWings.Length; i++)
+                                    {
+                                        CreviWing wing = creviWings[i];
+                                        wing.PlayAnimationSingular(CreviWing.PositionType.BothUp);
+                                    }
+                                    NPC.localAI[3] = MathHelper.Lerp(0, 1, CalamityUtils.SineInEasing(Utils.GetLerpValue(wait, reelBack, localTime, true), 1));
+                                    specialAnim = true;
+                                }
+                                else if (localTime <= fire)
+                                {
+                                    NPC.LerpMovement(SavePosition, OldPosition, reelBack, fire, localTime, EaseType.ExpIn);
+                                    if (localTime == reelBack + 1)
+                                    {
+                                        int projAmt = 5;
+                                        for (int i = 0; i < projAmt; i++)
+                                        {
+                                            if (Main.netMode != NetmodeID.MultiplayerClient)
+                                            {
+                                                Projectile.NewProjectile(NPC.GetSource_FromThis(), NPC.Center, Vector2.UnitY.RotatedByRandom(MathHelper.ToRadians(80)) * Main.rand.NextFloat(6, 10), ProjectileID.QueenSlimeGelAttack, CalRemixHelper.ProjectileDamage(210, 340), 1);
+                                            }
+                                        }
+                                    }
+                                    for (int i = 0; i < creviWings.Length; i++)
+                                    {
+                                        CreviWing wing = creviWings[i];
+                                        wing.PlayAnimationSingular(CreviWing.PositionType.BothDown);
+                                    }
+                                    float comp = CalamityUtils.SineOutEasing(Utils.GetLerpValue(reelBack, fire, localTime, true), 1);
+                                    NPC.localAI[3] = MathHelper.Lerp(0, breakWingComp, CalamityUtils.SineOutEasing(Utils.GetLerpValue(reelBack, fire, localTime, true), 1));
+                                    specialAnim = true;
+                                }
+                                else if (localTime <= waitAfter)
+                                {
+                                    NPC.localAI[3] = MathHelper.Lerp(breakWingComp, 1, CalamityUtils.ExpOutEasing(Utils.GetLerpValue(fire, waitAfter, localTime, true), 1));
+                                    NPC.velocity = Vector2.Zero;
+                                    specialAnim = true;
+                                }
+                            }
+                            else
+                            {
+                                NPC.velocity = Vector2.Zero;
+                            }
+                        }
+                        else if (Timer >= end)
+                        {
+                            ChangePhase();
+                        }
                     }
                     break;
                 case PhaseType.Proj_Debris:
@@ -494,6 +563,7 @@ namespace CalRemix.Content.NPCs.Subworlds.Sealed
                                 wing.PlayAnimationSingular(CreviWing.PositionType.ReadyAttack);
                             }
                             NPC.localAI[3] = MathHelper.Lerp(0, 1, CalamityUtils.ExpOutEasing(Utils.GetLerpValue(reel, waitAfterReel, Timer, true), 1));
+                            specialAnim = true;
                         }
                         else if (Timer <= bop)
                         {
@@ -519,6 +589,7 @@ namespace CalRemix.Content.NPCs.Subworlds.Sealed
                                 wing.PlayAnimationSingular(CreviWing.PositionType.ExecuteAttack);
                             }
                             NPC.localAI[3] = MathHelper.Lerp(0, 1, CalamityUtils.ExpOutEasing(Utils.GetLerpValue(bop, reelBack, Timer, true), 1));
+                            specialAnim = true;
                         }
                         else if (Timer <= push)
                         {
@@ -529,6 +600,7 @@ namespace CalRemix.Content.NPCs.Subworlds.Sealed
                                 CreviWing wing = creviWings[i];
                                 wing.PlayAnimationSingular(CreviWing.PositionType.ReadyAttack);
                             }
+                            specialAnim = true;
                             NPC.localAI[3] = MathHelper.Lerp(0, 1, CalamityUtils.ExpOutEasing(Utils.GetLerpValue(reelBack, push, Timer, true), 1));
                         }
                         else if (Timer <= waitAgain)
@@ -558,7 +630,28 @@ namespace CalRemix.Content.NPCs.Subworlds.Sealed
                     }
                     break;
             }
+            if (!specialAnim)
+            {
+                for (int i = 0; i < creviWings.Length; i++)
+                {
+                    CreviWing wing = creviWings[i];
+                    wing.PlayAnimationSingular(CreviWing.PositionType.IdleFront);
+                    wing.oldPos = CreviWing.PositionRotations[CreviWing.PositionType.IdleBack].desiredPosition;
+                }
+                NPC.localAI[3] = MathHelper.Lerp(0, 1, MathF.Sin(Main.GlobalTimeWrappedHourly * 7) * 0.5f + 0.5f);
+            }
             Timer++;
+        }
+
+        public static float ElasticEase(float x)
+        {
+                float c4 = (2 * MathF.PI) / 3;
+
+                return x == 0
+                  ? 0
+                  : x == 1
+                  ? 1
+                  : MathF.Pow(2, -10 * x) * MathF.Sin((x * 10 - 0.75f) * c4) + 1;
         }
 
         public bool IsMeleePhase => CurrentPhase <= PhaseType.Melee_Four && CurrentPhase >= PhaseType.Melee_Sprouts;
@@ -571,11 +664,11 @@ namespace CalRemix.Content.NPCs.Subworlds.Sealed
             WeightedRandom<PhaseType> phaseChoices = new();
             if (!IsMeleePhase)
             {
-                //phaseChoices.Add(PhaseType.Melee_Three);
+                phaseChoices.Add(PhaseType.Melee_Three);
                 phaseChoices.Add(PhaseType.Melee_CrystalDash);
-                //if (LifeRatio <= 0.75f)
-                    //phaseChoices.Add(PhaseType.Melee_Four);
-                //if (LifeRatio <= 0.5f)
+                if (LifeRatio <= 0.75f)
+                    phaseChoices.Add(PhaseType.Melee_Four);
+                if (LifeRatio <= 0.5f)
                     phaseChoices.Add(PhaseType.Melee_Sprouts);
             }
             else if (!IsProjPhase)
@@ -589,7 +682,7 @@ namespace CalRemix.Content.NPCs.Subworlds.Sealed
 
             }
             CurrentPhase = (newPhase == PhaseType.SpawnAnimation) ? phaseChoices.Get() : newPhase;
-            CurrentPhase = PhaseType.Proj_Smite;
+            CurrentPhase = PhaseType.Proj_Crystals;
             Timer = 0;
             ExtraVar = 0;
             OldPosition = Vector2.Zero;
@@ -696,7 +789,7 @@ namespace CalRemix.Content.NPCs.Subworlds.Sealed
                 if (!creviWings[i].renderAboveCrevi)
                 {
                     DrawWing(spriteBatch, screenPos, creviWings[i]);
-                    creviWings[i].flipped = false;
+                    //creviWings[i].flipped = false;
                     creviWings[i].DoWingRotation();
                 }
             }
@@ -757,10 +850,10 @@ namespace CalRemix.Content.NPCs.Subworlds.Sealed
                         poses.Add(ribPos);
                         if (j == handle.SegmentCount - 1)
                         {
-                            spriteBatch.Draw(bloom, ribPos - screenPos, null, new Color(254, 152, 232) * NPC.Opacity, 0, bloom.Size() / 2, NPC.scale * 0.8f, 0, 0);
+                            //spriteBatch.Draw(bloom, ribPos - screenPos, null, new Color(254, 152, 232) * NPC.Opacity, 0, bloom.Size() / 2, NPC.scale * 0.8f, 0, 0);
                         }
                     }
-                    PrimitiveRenderer.RenderTrail(poses, new((float f, Vector2 v) => 3, (float f, Vector2 v) => Color.DarkGoldenrod * NPC.Opacity));
+                    //PrimitiveRenderer.RenderTrail(poses, new((float f, Vector2 v) => 3, (float f, Vector2 v) => Color.DarkGoldenrod * NPC.Opacity));
                 }
             }
             #endregion
@@ -780,7 +873,9 @@ namespace CalRemix.Content.NPCs.Subworlds.Sealed
         {
             Vector2 realPos = new Vector2(50 * -wing.IsLeftWing.ToDirectionInt(), 30 + (wing.IsLowerWing ? 80 : 0));
             Vector2 drawPos = NPC.Center + realPos.RotatedBy(NPC.rotation) - screenPos;
-            wing.mesh.DrawMesh(spriteBatch, drawPos, wing.IsLowerWing ? wingTexLower : wingTexUpper);
+            Asset<Texture2D> tex = wing.IsLowerWing ? wingTexLower : wingTexUpper;
+            //tex = ModContent.Request<Texture2D>("CalRemix/Assets/ExtraTextures/Fannyl");
+            wing.mesh.DrawMesh(spriteBatch, drawPos, tex);
             //if (Main.LocalPlayer.selectedItem < 5)
                 //wing.mesh.DrawDebugGrid(drawPos, spriteBatch);
 
@@ -825,6 +920,8 @@ namespace CalRemix.Content.NPCs.Subworlds.Sealed
             ReadyAttack = 2,
             ExecuteAttack = 3,
             Shrimp = 4,
+            BothUp = 5,
+            BothDown = 6
         }
 
         public int creviIndex = creviIndex;
@@ -852,6 +949,8 @@ namespace CalRemix.Content.NPCs.Subworlds.Sealed
             { PositionType.ReadyAttack, new CreviWingAnim(AnimType.All, new Vector3(MathHelper.ToRadians(10), 0, MathHelper.ToRadians(-100))) },
             { PositionType.ExecuteAttack, new CreviWingAnim(AnimType.All, new Vector3(MathHelper.ToRadians(-180), 0, MathHelper.ToRadians(30))) },
             { PositionType.Shrimp, new CreviWingAnim(AnimType.All, new Vector3(0, 0, MathHelper.ToRadians(80))) },
+            { PositionType.BothUp, new CreviWingAnim(AnimType.All, new Vector3(MathHelper.ToRadians(40), 0, MathHelper.ToRadians(-80))) },
+            { PositionType.BothDown, new CreviWingAnim(AnimType.All, new Vector3(MathHelper.ToRadians(80), 0, MathHelper.ToRadians(80))) },
         };
 
         public TextureMesh mesh = mesh;
@@ -904,7 +1003,7 @@ namespace CalRemix.Content.NPCs.Subworlds.Sealed
                 //Main.NewText(MathHelper.ToDegrees(finale.X) + " " + MathHelper.ToDegrees(finale.Y) + " " + MathHelper.ToDegrees(finale.Z));
                 Vector3 finale = Vector3.Lerp(oldPos, newPos, Crevi.localAI[3]);
                 float origin = IsUpperWing ? (mesh.segmentsY - 2) * mesh.segmentHeight : 2 * mesh.segmentHeight;
-                TextureMesh.RotateGrid(mesh, finale.X, finale.Y * flipped.ToDirectionInt() + (flipped ? MathHelper.Pi : 0), finale.Z + Crevi.rotation, new Vector2(0, origin));
+                TextureMesh.RotateGrid(mesh, finale.X * flipped.ToDirectionInt(), finale.Y * flipped.ToDirectionInt() + (flipped ? MathHelper.Pi : 0), finale.Z * -flipped.ToDirectionInt() + Crevi.rotation, new Vector2(0, origin));
             }
         }
     }
