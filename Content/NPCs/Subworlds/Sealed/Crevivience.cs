@@ -425,11 +425,11 @@ namespace CalRemix.Content.NPCs.Subworlds.Sealed
                                 {
                                     if (localTime == 0)
                                     {
-                                        NPC.Center = Target.Center + new Vector2(-500 * Math.Sign(NPC.Center.X - Target.Center.X), -200);
+                                        NPC.Center = Target.Center + new Vector2(-500 * Math.Sign(NPC.Center.X - Target.Center.X), -290);
                                     }
                                     NPC.velocity = Vector2.Zero;
                                     OldPosition = NPC.Center;
-                                    SavePosition = NPC.Center - Vector2.UnitY * 90;
+                                    SavePosition = NPC.Center + Vector2.UnitY * 90;
                                     specialAnim = true;
                                 }
                                 else if (localTime <= reelBack)
