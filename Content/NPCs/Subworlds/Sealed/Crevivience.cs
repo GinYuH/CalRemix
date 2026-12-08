@@ -534,11 +534,16 @@ namespace CalRemix.Content.NPCs.Subworlds.Sealed
                         int push = reelBack + 5;
                         int waitAgain = push + 50;
 
+                        CreviWing.PositionType executeType = NPC.direction == 1 ? CreviWing.PositionType.ExecuteAttackLeft : CreviWing.PositionType.ExecuteAttackRight;
+                        CreviWing.PositionType readyType = NPC.direction == 1 ? CreviWing.PositionType.ReadyAttackLeft : CreviWing.PositionType.ReadyAttackRight;
+                        bool isLeft = NPC.direction == 1;
+                        bool isRight = NPC.direction == -1;
+
                         if (Timer < wait)
                         {
                             if (Timer == 1)
                             {
-                                NPC.Center = Target.Center + new Vector2(-300/* * Main.rand.NextBool().ToDirectionInt()*/, -200);
+                                NPC.Center = Target.Center + new Vector2(-300 * Main.rand.NextBool().ToDirectionInt(), -200);
                                 NPC.direction = Math.Sign(NPC.DirectionTo(Target.Center).X);
                                 OldPosition = NPC.Center;
                                 SavePosition = NPC.Center + new Vector2(-NPC.direction * 300, -100);
@@ -560,7 +565,11 @@ namespace CalRemix.Content.NPCs.Subworlds.Sealed
                             for (int i = 0; i < creviWings.Length; i++)
                             {
                                 CreviWing wing = creviWings[i];
-                                wing.PlayAnimationSingular(CreviWing.PositionType.ReadyAttack);
+                                wing.PlayAnimationSingular(readyType);
+                                if (wing.IsLeftWing && isLeft)
+                                    wing.renderAboveCrevi = true;
+                                if (wing.IsRightWing && isRight)
+                                    wing.renderAboveCrevi = true;
                             }
                             NPC.localAI[3] = MathHelper.Lerp(0, 1, CalamityUtils.ExpOutEasing(Utils.GetLerpValue(reel, waitAfterReel, Timer, true), 1));
                             specialAnim = true;
@@ -574,6 +583,7 @@ namespace CalRemix.Content.NPCs.Subworlds.Sealed
                                 OldPosition = NPC.Center;
                                 SavePosition = NPC.Center + new Vector2(-NPC.direction * 200, -100);
                             }
+                            specialAnim = true;
                         }
                         else if (Timer <= reelBack)
                         {
@@ -586,7 +596,7 @@ namespace CalRemix.Content.NPCs.Subworlds.Sealed
                             for (int i = 0; i < creviWings.Length; i++)
                             {
                                 CreviWing wing = creviWings[i];
-                                wing.PlayAnimationSingular(CreviWing.PositionType.ExecuteAttack);
+                                wing.PlayAnimationSingular(executeType);
                             }
                             NPC.localAI[3] = MathHelper.Lerp(0, 1, CalamityUtils.ExpOutEasing(Utils.GetLerpValue(bop, reelBack, Timer, true), 1));
                             specialAnim = true;
@@ -598,13 +608,15 @@ namespace CalRemix.Content.NPCs.Subworlds.Sealed
                             for (int i = 0; i < creviWings.Length; i++)
                             {
                                 CreviWing wing = creviWings[i];
-                                wing.PlayAnimationSingular(CreviWing.PositionType.ReadyAttack);
+                                wing.PlayAnimationSingular(readyType);
                             }
                             specialAnim = true;
                             NPC.localAI[3] = MathHelper.Lerp(0, 1, CalamityUtils.ExpOutEasing(Utils.GetLerpValue(reelBack, push, Timer, true), 1));
                         }
                         else if (Timer <= waitAgain)
                         {
+                            specialAnim = true;
+                            NPC.localAI[3] = 1;
                             NPC.velocity *= 0.9f;
                             if (Timer == waitAgain)
                             {
@@ -682,7 +694,12 @@ namespace CalRemix.Content.NPCs.Subworlds.Sealed
 
             }
             CurrentPhase = (newPhase == PhaseType.SpawnAnimation) ? phaseChoices.Get() : newPhase;
-            CurrentPhase = PhaseType.Proj_Crystals;
+            CurrentPhase = PhaseType.Proj_Smite;
+            for (int i = 0; i < creviWings.Length; i++)
+            {
+                CreviWing wing = creviWings[i];
+                wing.renderAboveCrevi = false;
+            }
             Timer = 0;
             ExtraVar = 0;
             OldPosition = Vector2.Zero;
@@ -734,6 +751,12 @@ namespace CalRemix.Content.NPCs.Subworlds.Sealed
             int spaceY = wingTexUpper.Value.Height / y;
             int spaceXL = wingTexLower.Value.Width / x;
             int spaceYL = wingTexLower.Value.Height / y;
+
+            if (false)
+            {
+                creviWings = new CreviWing[4];
+            }
+
             for (int i = 0; i < 4; i++)
             {
                 if (creviWings[i] == null)
@@ -750,7 +773,10 @@ namespace CalRemix.Content.NPCs.Subworlds.Sealed
                     };
                     creviWings[i] = new CreviWing(TextureMesh.CreateRectangularMesh(Vector3.Zero, x, y, finalSpaceX, finalSpaceY, Color.White), wingType, NPC.whoAmI);
                     if (wingType == (int)CreviWing.WingType.Left || wingType == (int)CreviWing.WingType.LowerLeft)
+                    {
                         creviWings[i].flipped = true;
+                        creviWings[i].defaultFlip = true;
+                    }
                     anyNulls = true;
                 }
             }
@@ -874,7 +900,8 @@ namespace CalRemix.Content.NPCs.Subworlds.Sealed
             Vector2 realPos = new Vector2(50 * -wing.IsLeftWing.ToDirectionInt(), 30 + (wing.IsLowerWing ? 80 : 0));
             Vector2 drawPos = NPC.Center + realPos.RotatedBy(NPC.rotation) - screenPos;
             Asset<Texture2D> tex = wing.IsLowerWing ? wingTexLower : wingTexUpper;
-            //tex = ModContent.Request<Texture2D>("CalRemix/Assets/ExtraTextures/Fannyl");
+            if (Main.LocalPlayer.selectedItem == 0)
+            tex = ModContent.Request<Texture2D>("CalRemix/Assets/ExtraTextures/Fannyl");
             wing.mesh.DrawMesh(spriteBatch, drawPos, tex);
             //if (Main.LocalPlayer.selectedItem < 5)
                 //wing.mesh.DrawDebugGrid(drawPos, spriteBatch);
@@ -917,11 +944,13 @@ namespace CalRemix.Content.NPCs.Subworlds.Sealed
             None = -1,
             IdleBack = 0,
             IdleFront = 1,
-            ReadyAttack = 2,
-            ExecuteAttack = 3,
-            Shrimp = 4,
-            BothUp = 5,
-            BothDown = 6
+            ReadyAttackLeft = 2,
+            ExecuteAttackLeft = 3,
+            ReadyAttackRight = 4,
+            ExecuteAttackRight = 5,
+            Shrimp = 6,
+            BothUp = 7,
+            BothDown = 8
         }
 
         public int creviIndex = creviIndex;
@@ -946,8 +975,10 @@ namespace CalRemix.Content.NPCs.Subworlds.Sealed
         {
             { PositionType.IdleBack, new CreviWingAnim(AnimType.All, new Vector3(0, MathHelper.ToRadians(-70), 0)) },
             { PositionType.IdleFront, new CreviWingAnim(AnimType.All, new Vector3(0, MathHelper.ToRadians(30), 0)) },
-            { PositionType.ReadyAttack, new CreviWingAnim(AnimType.All, new Vector3(MathHelper.ToRadians(10), 0, MathHelper.ToRadians(-100))) },
-            { PositionType.ExecuteAttack, new CreviWingAnim(AnimType.All, new Vector3(MathHelper.ToRadians(-180), 0, MathHelper.ToRadians(30))) },
+            { PositionType.ReadyAttackLeft, new CreviWingAnim(AnimType.All, new Vector3(MathHelper.ToRadians(10), 0, MathHelper.ToRadians(-100)), new() { WingType.UpperLeft, WingType.LowerLeft }) },
+            { PositionType.ExecuteAttackLeft, new CreviWingAnim(AnimType.All, new Vector3(MathHelper.ToRadians(-180), 0, MathHelper.ToRadians(30)), new() { WingType.UpperLeft, WingType.LowerLeft }) },
+            { PositionType.ReadyAttackRight, new CreviWingAnim(AnimType.All, new Vector3(MathHelper.ToRadians(10), 0, MathHelper.ToRadians(-100)), new() { WingType.UpperRight, WingType.LowerRight }) },
+            { PositionType.ExecuteAttackRight, new CreviWingAnim(AnimType.All, new Vector3(MathHelper.ToRadians(-180), 0, MathHelper.ToRadians(30)), new() { WingType.UpperRight, WingType.LowerRight }) },
             { PositionType.Shrimp, new CreviWingAnim(AnimType.All, new Vector3(0, 0, MathHelper.ToRadians(80))) },
             { PositionType.BothUp, new CreviWingAnim(AnimType.All, new Vector3(MathHelper.ToRadians(40), 0, MathHelper.ToRadians(-80))) },
             { PositionType.BothDown, new CreviWingAnim(AnimType.All, new Vector3(MathHelper.ToRadians(80), 0, MathHelper.ToRadians(80))) },
@@ -965,6 +996,8 @@ namespace CalRemix.Content.NPCs.Subworlds.Sealed
         /// Is this wing currently drawing flipped?
         /// </summary>
         public bool flipped = false;
+
+        public bool defaultFlip = false;
 
         public bool IsAnimating()
         {
@@ -992,6 +1025,8 @@ namespace CalRemix.Content.NPCs.Subworlds.Sealed
                 oldPos = newPos;
                 newPos = PositionRotations[animationPosition].desiredPosition;
                 currentAnimation = animationPosition;
+                flipped = defaultFlip;
+                PositionRotations[animationPosition].wingsToFlip.ForEach(w => flipped = (w == wingType) ? !flipped : flipped);
             }
         }
 
@@ -999,8 +1034,6 @@ namespace CalRemix.Content.NPCs.Subworlds.Sealed
         {
             if (IsAnimating())
             {
-                //Vector3 finale = Vector3.Lerp(PositionRotations[PositionType.IdleBack].desiredPosition, PositionRotations[PositionType.IdleFront].desiredPosition, MathF.Sin(Main.GlobalTimeWrappedHourly) * 0.5f + 0.5f);
-                //Main.NewText(MathHelper.ToDegrees(finale.X) + " " + MathHelper.ToDegrees(finale.Y) + " " + MathHelper.ToDegrees(finale.Z));
                 Vector3 finale = Vector3.Lerp(oldPos, newPos, Crevi.localAI[3]);
                 float origin = IsUpperWing ? (mesh.segmentsY - 2) * mesh.segmentHeight : 2 * mesh.segmentHeight;
                 TextureMesh.RotateGrid(mesh, finale.X * flipped.ToDirectionInt(), finale.Y * flipped.ToDirectionInt() + (flipped ? MathHelper.Pi : 0), finale.Z * -flipped.ToDirectionInt() + Crevi.rotation, new Vector2(0, origin));
@@ -1008,13 +1041,13 @@ namespace CalRemix.Content.NPCs.Subworlds.Sealed
         }
     }
 
-    public class CreviWingAnim(CreviWing.AnimType wingType, Vector3 desiredPosition)
+    public class CreviWingAnim(CreviWing.AnimType wingType, Vector3 desiredPosition, List<CreviWing.WingType> wingsToFlip = default)
     {
         public CreviWing.AnimType whichWings2Anim = wingType;
 
         public Vector3 desiredPosition = desiredPosition;
 
-        public List<CreviWing.AnimType> wingsToFlip = new();
+        public List<CreviWing.WingType> wingsToFlip = wingsToFlip ?? new List<CreviWing.WingType>();
 
     }
 }
